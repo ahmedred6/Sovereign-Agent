@@ -1,0 +1,24 @@
+
+import sys
+from pathlib import Path
+ROOT = Path(__file__).parent.parent
+sys.path.append(str(ROOT))
+from learning.update_strategy import update_strategy_from_result
+from learning.strategy_manager import get_weights
+
+print("BEFORE:", get_weights())
+
+# Simulate a task where the correct route was write_and_run_code
+# but the agent chose respond_directly (wrong route)
+result = {
+    "task_id": "dummy_route_fail",
+    "expected_route": "write_and_run_code",
+    "chosen_route": "respond_directly",
+    "route_correct": False,
+    "solution_success": False,
+    "artifacts_created": False,
+    "attempt_number": 1
+}
+
+updated = update_strategy_from_result(result)
+print("AFTER:", updated)

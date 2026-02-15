@@ -1,0 +1,22 @@
+def make_result(
+    task_id: str,
+    expected_route: str,
+    chosen_route: str,
+    route_correct: bool,
+    solution_success: bool,
+    artifacts_created: bool = False,
+    attempt_number: int = 1,
+    expected_artifacts=None
+):
+    if expected_artifacts is None:
+        expected_artifacts = []
+    return {
+        "task_id": task_id,
+        "expected_route": expected_route,
+        "chosen_route": chosen_route,
+        "route_correct": bool(route_correct),
+        "solution_success": bool(solution_success),
+        "artifacts_created": bool(artifacts_created),
+        "attempt_number": int(attempt_number),
+        "expected_artifacts": expected_artifacts,
+    }

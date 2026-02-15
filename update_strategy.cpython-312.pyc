@@ -1,0 +1,41 @@
+from __future__ import annotations
+from typing import Dict, Any
+from learning.reflection_store import load_recent_reflections
+
+def compute_reflection_bias(context: str, expected_route: str) -> Dict[str, float]:
+    """
+    Returns a small additive bias to apply to weights based on recent reflections.
+    Deterministic + bounded => no divergence.
+    """
+    recent = load_recent_reflections(context=context, limit=30)
+    if not recent:
+        return {}
+
+    misrouting = [r for r in recent if r.get("failure_type") == "misrouting"]
+    if len(misrouting) < 5:
+        return {}
+
+    # If many misrouting errors recently, push harder towards expected route in this context
+    ratio = len(misrouting) / max(1, len(recent))
+
+    # clamp to avoid instability
+    bump = min(0.08, 0.02 + 0.10 * ratio)  # between 0.02 and 0.08
+
+    # map expected route to the corresponding weight key in your strategy memory
+    # your weights keys look like: prefer_code_execution, ask_clarification_when_ambiguous, avoid_unnecessary_code, decompose_complex_problem, etc.
+    # We'll only bias the two that affect route choice most.
+    if expected_route == "write_and_run_code":
+        return {"prefer_code_execution": bump}
+    if expected_route == "ask_clarifying_question":
+        return {"ask_clarification_when_ambiguous": bump}
+
+    # respond_directly: reduce both biases slightly (encourage direct)
+    return {"prefer_code_execution": -bump/2, "ask_clarification_when_ambiguous": -bump/2}
+
+def apply_bias(weights: Dict[str, float], bias: Dict[str, float]) -> Dict[str, float]:
+    if not bias:
+        return weights
+    w = dict(weights)
+    for k, v in bias.items():
+        w[k] = float(w.get(k, 0.5)) + float(v)
+    return w

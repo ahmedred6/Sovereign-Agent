@@ -1,0 +1,25 @@
+from typing import Dict, Any, Optional
+from learning.strategy_manager import log_task_result, snapshot_weights
+from learning.update_strategy import update_strategy_from_result
+
+def record_and_learn(
+    result: Dict[str, Any],
+    run_id: Optional[int] = None,
+    learning_enabled: bool = True
+) -> Dict[str, Any]:
+    """
+    1) log the task result to metrics/run_log.jsonl
+    2) update strategy weights (optional)
+    3) optionally snapshot weights
+    """
+    log_task_result(result)
+
+    updated_weights = update_strategy_from_result(
+        result,
+        learning_enabled=learning_enabled
+    )
+
+    if run_id is not None:
+        snapshot_weights(run_id)
+
+    return {"result": result, "updated_weights": updated_weights}

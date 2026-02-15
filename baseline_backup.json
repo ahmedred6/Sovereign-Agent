@@ -1,0 +1,13 @@
+from __future__ import annotations
+from typing import List, Dict, Any
+
+BUFFER: List[Dict[str, Any]] = []
+MAX_SIZE = 50
+
+def add_to_buffer(row: Dict[str, Any]):
+    BUFFER.append(row)
+    if len(BUFFER) > MAX_SIZE:
+        BUFFER.pop(0)
+
+def get_buffer():
+    return BUFFER.copy()

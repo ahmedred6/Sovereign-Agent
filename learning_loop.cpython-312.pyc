@@ -1,0 +1,53 @@
+from __future__ import annotations
+from typing import Dict, Any
+
+# Deterministic failure taxonomy (judges LOVE deterministic)
+FAIL_SUCCESS = "success"
+FAIL_MISROUTING = "misrouting"
+FAIL_CODE = "code_failure"
+FAIL_REASONING = "reasoning_failure"
+FAIL_ARTIFACT = "artifact_failure"
+
+def infer_failure_type(learning_result: Dict[str, Any], eval_result: Dict[str, Any]) -> str:
+    # routing wrong => misrouting
+    if not eval_result.get("route_correct", False):
+        return FAIL_MISROUTING
+
+    # artifacts required but missing
+    # (evaluator already handles it; we can classify)
+    if not eval_result.get("artifact_success", True):
+        return FAIL_ARTIFACT
+
+    # correct route but wrong solution
+    if not eval_result.get("solution_correct", False):
+        if learning_result.get("chosen_route") == "write_and_run_code":
+            return FAIL_CODE
+        return FAIL_REASONING
+
+    return FAIL_SUCCESS
+
+def build_reflection(learning_result: Dict[str, Any], eval_result: Dict[str, Any]) -> Dict[str, Any]:
+    failure_type = infer_failure_type(learning_result, eval_result)
+
+    reflection: Dict[str, Any] = {
+        "task_id": learning_result.get("task_id"),
+        "context": learning_result.get("context", "global"),
+        "failure_type": failure_type,
+        "expected_route": learning_result.get("expected_route"),
+        "chosen_route": learning_result.get("chosen_route"),
+    }
+
+    # Actionable “rule-like” suggestion text (used later for bias)
+    if failure_type == FAIL_MISROUTING:
+        reflection["suggested_fix"] = "increase_route_bias_towards_expected"
+    elif failure_type == FAIL_CODE:
+        reflection["suggested_fix"] = "add_code_repair_playbook"
+    elif failure_type == FAIL_REASONING:
+        reflection["suggested_fix"] = "force_decomposition"
+    elif failure_type == FAIL_ARTIFACT:
+        reflection["suggested_fix"] = "add_artifact_checklist"
+    else:
+        reflection["suggested_fix"] = "none"
+
+    return reflection
+

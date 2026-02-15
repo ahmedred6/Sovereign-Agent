@@ -1,0 +1,47 @@
+import os
+import json
+
+import matplotlib.pyplot as plt
+
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+HISTORY_PATH = os.path.join(BASE_DIR, "metrics", "strategy_history.jsonl")
+OUT_PATH = os.path.join(BASE_DIR, "metrics", "strategy_evolution.png")
+
+def read_history():
+    if not os.path.exists(HISTORY_PATH):
+        raise FileNotFoundError(f"Missing history log: {HISTORY_PATH}")
+
+    rows = []
+    with open(HISTORY_PATH, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            rows.append(json.loads(line))
+    return rows
+
+def main():
+    rows = read_history()
+    # sort by run_id just in case
+    rows = sorted(rows, key=lambda r: r.get("run_id", 0))
+
+    x = [r.get("run_id", 0) for r in rows]
+    keys = [k for k in rows[0].keys() if k != "run_id"]
+
+    for k in keys:
+        y = [r.get(k, None) for r in rows]
+        plt.plot(x, y, label=k)
+
+    plt.xlabel("Step (run_id)")
+    plt.ylabel("Weight value")
+    plt.title("Strategy Weights Evolution")
+    plt.legend()
+    plt.grid(True)
+
+    plt.savefig(OUT_PATH, dpi=200, bbox_inches="tight")
+    plt.close()
+
+    print(f"Saved plot to: {OUT_PATH}")
+
+if __name__ == "__main__":
+    main()

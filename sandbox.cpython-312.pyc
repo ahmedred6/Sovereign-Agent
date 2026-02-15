@@ -1,0 +1,37 @@
+from __future__ import annotations
+import ast
+from typing import Tuple, List
+
+BANNED_IMPORTS = {"os", "subprocess", "socket", "requests", "http", "pathlib", "shutil"}
+BANNED_CALLS = {"eval", "exec", "compile", "open", "__import__"}
+
+
+def check_code_safety(code: str) -> Tuple[bool, List[str]]:
+    """
+    Very lightweight AST policy for hackathon MVP.
+    Blocks obvious dangerous imports/calls.
+    """
+    reasons: List[str] = []
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        # Let it run through harness; syntax errors are fine (not safety).
+        return True, []
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            names = [alias.name.split(".")[0] for alias in node.names]
+            mod = ""
+            if isinstance(node, ast.ImportFrom) and node.module:
+                mod = node.module.split(".")[0]
+            for n in names + ([mod] if mod else []):
+                if n in BANNED_IMPORTS:
+                    reasons.append(f"banned_import:{n}")
+
+        if isinstance(node, ast.Call):
+            fn = node.func
+            if isinstance(fn, ast.Name) and fn.id in BANNED_CALLS:
+                reasons.append(f"banned_call:{fn.id}")
+
+    ok = len(reasons) == 0
+    return ok, reasons

@@ -1,0 +1,39 @@
+from __future__ import annotations
+from typing import TypedDict, List, Dict, Any, Optional, Literal
+# Last update ( Hamzah )
+# --- PERSON B DOMAIN (Routing) ---
+# The valid moves your Router can make
+RouteType = Literal["respond_directly", "ask_clarifying_question", "write_and_run_code"]
+
+class RouterDecision(TypedDict):
+    route: RouteType
+    confidence: float
+    reason: str
+
+# --- PERSON C DOMAIN (Memory & Optimization) ---
+class PlaybookEntry(TypedDict):
+    id: str                 # e.g., "rule_vectorize_01"
+    trigger_pattern: str    # e.g., "nested for loops over large lists"
+    fix_strategy: str       # e.g., "use numpy vectorization"
+    proven_speedup: str     # e.g., "2.4x"
+    example_diff: str       # brief code diff showing the fix
+
+class StrategyMemory(TypedDict):
+    weights: Dict[str, float]
+    stats: Dict[str, Any]
+
+
+# --- PERSON A DOMAIN (Execution & Task) ---
+class Task(TypedDict):
+    task_id: str
+    prompt: str
+    expected_route: RouteType # For evaluating Person B's accuracy
+    tests: List[Dict[str, Any]]
+    difficulty: int
+
+class ExecutionResult(TypedDict):
+    status: Literal["pass", "fail", "timeout", "error"]
+    stdout: str
+    stderr: str
+    runtime_ms: int
+    code_generated: str

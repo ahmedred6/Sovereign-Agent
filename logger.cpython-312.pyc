@@ -1,0 +1,117 @@
+from __future__ import annotations
+from pathlib import Path
+from typing import List, Dict, Any
+from evaluation.evaluator_v2 import EvaluatorV2
+from core.utils import read_json, write_json
+from learning.strategy_manager import get_weights
+from learning.update_strategy import update_strategy_from_result
+
+
+class OrchestratorV2:
+
+    def __init__(self, actor, sandbox):
+        self.actor = actor
+        self.sandbox = sandbox
+        self.evaluator = EvaluatorV2()
+    
+    def run(self, tasks: List[Dict[str, Any]], learning_enabled: bool = True) -> Dict[str, Any]:
+
+        total_tasks = len(tasks)
+        total_passed = 0
+        total_route_correct = 0
+        total_artifact_success = 0
+
+        for task in tasks:
+            context = task.get("context")
+            if not context:
+                # fallback heuristic from expected route (stable for demo)
+                if task["expected_route"] == "write_and_run_code":
+                    context = "coding"
+                elif task["expected_route"] == "ask_clarifying_question":
+                    context = "ambiguous"
+                else:
+                    context = "direct"
+
+            # 1️⃣ Load latest weights before planning
+            from learning.policy_bias import compute_reflection_bias, apply_bias
+
+            context = task.get("context") or ("coding" if task["expected_route"]=="write_and_run_code"
+                                            else "ambiguous" if task["expected_route"]=="ask_clarifying_question"
+                                            else "direct")
+
+            weights = get_weights()  # (or get_weights(context) if you implemented contextual weights earlier)
+            bias = compute_reflection_bias(context=context, expected_route=task["expected_route"])
+            weights = apply_bias(weights, bias)
+
+            # 2️⃣ Plan route using current weights
+            decision = self.actor.plan(task, weights)
+            route = decision["route"]
+
+            execution_result = None
+            predicted_output = ""
+
+            # 3️⃣ Execute based on route
+            if route == "respond_directly":
+                predicted_output = self.actor.respond(task)
+
+            elif route == "ask_clarifying_question":
+                predicted_output = self.actor.clarify(task)
+
+            elif route == "write_and_run_code":
+                code = self.actor.generate_code(task)
+                execution_result = self.sandbox.execute_v2(code, task)
+                predicted_output = execution_result.get("stdout", "")
+
+            # 4️⃣ Evaluate
+            result = self.evaluator.evaluate(
+                task=task,
+                predicted_route=route,
+                predicted_output=predicted_output,
+                execution_result=execution_result,
+                workdir=execution_result.get("workdir") if execution_result else None
+            )
+
+            # 5️⃣ Real Learning Update
+            learning_result = {
+                "task_id": task["task_id"],
+                "expected_route": task["expected_route"],
+                "chosen_route": route,
+                "route_correct": result["route_correct"],
+                "solution_success": result["solution_correct"],
+                "artifacts_created": result["artifact_success"],
+                "mode": "adaptive" if learning_enabled else "baseline",
+                "run_number": 1,
+                "context":context
+            }
+            from learning.analyzer import build_reflection
+            from learning.reflection_store import append_reflection
+
+            reflection = build_reflection(learning_result, result)
+            append_reflection(reflection)
+
+            from learning.learning_loop import record_and_learn
+
+            record_and_learn(
+                learning_result,
+                run_id=None,   # or dynamic if you want
+                learning_enabled=learning_enabled
+            )
+
+
+            # 6️⃣ Track metrics
+            if result["reward"] == 1:
+                total_passed += 1
+
+            if result["route_correct"]:
+                total_route_correct += 1
+
+            if result["artifact_success"]:
+                total_artifact_success += 1
+
+        return {
+            "total_tasks": total_tasks,
+            "success_rate": total_passed / total_tasks,
+            "routing_accuracy": total_route_correct / total_tasks,
+            "artifact_success_rate": total_artifact_success / total_tasks
+        }
+

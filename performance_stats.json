@@ -1,0 +1,116 @@
+import json
+import os
+from datetime import datetime, timezone
+from typing import Dict, Any
+
+
+
+# Always resolve paths relative to the sovereign_agent folder (not where you run python from)
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+MEMORY_PATH = os.path.join(BASE_DIR, "memory", "strategy_memory.json")
+RUN_LOG_PATH = os.path.join(BASE_DIR, "metrics", "run_log.jsonl")
+HISTORY_PATH = os.path.join(BASE_DIR, "metrics", "strategy_history.jsonl")
+
+
+
+def _ensure_parent_dir(path: str) -> None:
+    parent = os.path.dirname(path)
+    if parent and not os.path.exists(parent):
+        os.makedirs(parent, exist_ok=True)
+
+
+def load_strategy_memory() -> Dict[str, Any]:
+    """
+    Loads memory/strategy_memory.json and returns the full dict.
+    """
+    if not os.path.exists(MEMORY_PATH):
+        raise FileNotFoundError(
+            f"Missing {MEMORY_PATH}. Create it first (Step 1)."
+        )
+
+    with open(MEMORY_PATH, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # Basic validation (beginner-friendly)
+    if "weights" not in data:
+        raise ValueError("strategy_memory.json is missing 'weights' key")
+
+    return data
+
+
+def save_strategy_memory(data: Dict[str, Any]) -> None:
+    """
+    Saves the full dict back into memory/strategy_memory.json
+    """
+    _ensure_parent_dir(MEMORY_PATH)
+    with open(MEMORY_PATH, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+
+
+def get_weights(context: str = "global") -> Dict[str, float]:
+    data = load_strategy_memory()
+    w = data["weights"]
+
+    # Backward-compat: if weights is a flat dict, treat it as global
+    if "global" not in w:
+        return w
+
+    if context == "global":
+        return w["global"]
+
+    # If context not initialized yet, copy from global
+    if "contexts" not in w:
+        w["contexts"] = {}
+
+    if context not in w["contexts"]:
+        w["contexts"][context] = w["global"].copy()
+        save_strategy_memory(data)
+
+    return w["contexts"][context]
+
+
+
+def set_weights(new_weights: Dict[str, float], context: str = "global") -> None:
+    data = load_strategy_memory()
+    w = data["weights"]
+
+    # Backward-compat: if old flat format exists, upgrade it
+    if "global" not in w:
+        w = {"global": w, "contexts": {}}
+        data["weights"] = w
+
+    if context == "global":
+        w["global"] = new_weights
+    else:
+        if "contexts" not in w:
+            w["contexts"] = {}
+        w["contexts"][context] = new_weights
+
+    data["stats"]["updates_applied"] = int(data["stats"].get("updates_applied", 0)) + 1
+    data["stats"]["last_updated_utc"] = datetime.now(timezone.utc).isoformat()
+    save_strategy_memory(data)
+
+
+
+def append_jsonl(path: str, obj: Dict[str, Any]) -> None:
+    """
+    Appends one JSON object as one line into a .jsonl file.
+    """
+    _ensure_parent_dir(path)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(obj) + "\n")
+
+
+def log_task_result(result: Dict[str, Any]) -> None:
+    """
+    Appends a task result to metrics/run_log.jsonl
+    """
+    append_jsonl(RUN_LOG_PATH, result)
+
+
+def snapshot_weights(run_id: int, context: str = "global") -> None:
+    weights = get_weights(context)
+    entry = {"run_id": run_id, "context": context, **weights}
+    append_jsonl(HISTORY_PATH, entry)
+
