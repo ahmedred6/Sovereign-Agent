@@ -1,0 +1,59 @@
+import uuid
+import clickhouse_connect
+from typing import List, Dict
+
+# --- CONNECT TO CLICKHOUSE ---
+# Ask Person C for the host/password. Defaulting to local for now.
+try:
+    client = clickhouse_connect.get_client(host='localhost', username='vikram.varkoor@mymail.aud.edu', password='Vikram_Hamzah_Ahmed12345!')
+except Exception:
+    print("⚠️ ClickHouse not found. Using In-Memory Mock for Demo.")
+    client = None
+    MOCK_DB = []
+
+def setup_policy_db():
+    if client:
+        client.command("""
+        CREATE TABLE IF NOT EXISTS company_policies (
+            id String,
+            category String,
+            summary String,
+            full_content String
+        ) ENGINE = MergeTree() ORDER BY id
+        """)
+
+def ingest_policy(category: str, summary: str, full_content: str):
+    """Stores a policy rule into Corporate Memory."""
+    print(f"📥 Ingesting Policy: [{category}] {summary}")
+    if client:
+        policy_id = str(uuid.uuid4())
+        client.insert('company_policies', 
+                      [[policy_id, category, summary, full_content]], 
+                      column_names=['id', 'category', 'summary', 'full_content'])
+    else:
+        MOCK_DB.append({"category": category, "summary": summary, "full_content": full_content})
+
+def search_policies(query: str) -> str:
+    """Finds relevant policies based on keywords."""
+    query = query.lower()
+    hits = []
+    
+    if client:
+        # Simple SQL Search
+        result = client.query(f"""
+        SELECT summary, full_content FROM company_policies 
+        WHERE lower(summary) LIKE '%{query}%' OR lower(category) LIKE '%{query}%' 
+        LIMIT 3
+        """)
+        for row in result.result_rows:
+            hits.append(f"RULE: {row[0]}\nDETAILS: {row[1]}")
+    else:
+        # Mock Search
+        for row in MOCK_DB:
+            if query in row['summary'].lower() or query in row['category'].lower():
+                hits.append(f"RULE: {row['summary']}\nDETAILS: {row['full_content']}")
+
+    if not hits:
+        return ""
+    
+    return "\n---\n".join(hits)

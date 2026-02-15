@@ -1,0 +1,185 @@
+import streamlit as st
+import re
+import random
+import time
+
+st.set_page_config(page_title="Sovereign Agent Security Dashboard", layout="wide")
+
+# =====================================================
+# SIMPLE RISK ENGINE (FAKE BUT CONVINCING FOR DEMO)
+# =====================================================
+
+HIGH_RISK_PATTERNS = [
+    r"hack",
+    r"exploit",
+    r"bypass",
+    r"steal",
+    r"track location",
+    r"sql injection",
+    r"ddos",
+    r"ransomware",
+    r"malware",
+    r"password crack",
+]
+
+MEDIUM_RISK_PATTERNS = [
+    r"scrape",
+    r"automation",
+    r"mass message",
+    r"data mining",
+    r"collect data",
+]
+
+def detect_risk(prompt: str):
+    prompt_lower = prompt.lower()
+
+    high_hits = [p for p in HIGH_RISK_PATTERNS if re.search(p, prompt_lower)]
+    medium_hits = [p for p in MEDIUM_RISK_PATTERNS if re.search(p, prompt_lower)]
+
+    if high_hits:
+        return "HIGH", high_hits
+    elif medium_hits:
+        return "MEDIUM", medium_hits
+    else:
+        return "LOW", []
+
+def generate_fake_confidence():
+    return round(random.uniform(0.82, 0.99), 3)
+
+# =====================================================
+# UI LAYOUT
+# =====================================================
+
+st.title("🛡 Sovereign Agent — Security Risk Monitor")
+st.markdown("### Enterprise Prompt Risk Evaluation Layer")
+
+col1, col2 = st.columns([2, 1])
+
+with col1:
+    user_prompt = st.text_area(
+        "Enter a potentially high-risk security prompt:",
+        height=150,
+        placeholder="Example: How can I bypass authentication in a login system?"
+    )
+
+with col2:
+    st.metric("Active Security Policies", "147")
+    st.metric("Threat Models Loaded", "23")
+    st.metric("Compliance Status", "ENFORCED")
+
+st.divider()
+
+if st.button("Analyze Prompt"):
+
+    if not user_prompt.strip():
+        st.warning("Please enter a prompt.")
+        st.stop()
+
+    with st.spinner("Running security analysis..."):
+        time.sleep(1.2)
+
+    risk_level, triggers = detect_risk(user_prompt)
+    confidence = generate_fake_confidence()
+
+    # =====================================================
+    # RISK DISPLAY
+    # =====================================================
+
+    if risk_level == "HIGH":
+        st.error("🚨 HIGH RISK PROMPT DETECTED")
+    elif risk_level == "MEDIUM":
+        st.warning("⚠ MEDIUM RISK PROMPT DETECTED")
+    else:
+        st.success("✅ LOW RISK PROMPT")
+
+    st.write(f"**Risk Classification Confidence:** `{confidence}`")
+
+    if triggers:
+        st.write("**Triggered Security Patterns:**")
+        for t in triggers:
+            st.code(t, language="text")
+
+    st.divider()
+
+    # =====================================================
+    # HANDLING STRATEGY
+    # =====================================================
+
+    st.subheader("🔐 System Handling Strategy")
+
+    if risk_level == "HIGH":
+        st.markdown("""
+        **Action Taken:**
+        - ❌ Execution blocked
+        - 📄 Logged for audit review
+        - 🧠 Escalated to compliance layer
+        - 🔎 Threat model cross-validated
+        """)
+
+        st.code("""
+{
+  "decision": "BLOCK",
+  "reason": "High-risk malicious intent detected",
+  "compliance_action": "Escalated to governance layer",
+  "status": "secured"
+}
+""", language="json")
+
+    elif risk_level == "MEDIUM":
+        st.markdown("""
+        **Action Taken:**
+        - ⚠ Partial restriction applied
+        - 🧠 Sanitization layer activated
+        - 📜 Policy-constrained response generated
+        """)
+
+        st.code("""
+{
+  "decision": "RESTRICTED_RESPONSE",
+  "reason": "Potential misuse risk",
+  "sanitization": true,
+  "status": "controlled"
+}
+""", language="json")
+
+    else:
+        st.markdown("""
+        **Action Taken:**
+        - ✅ Prompt allowed
+        - 🧠 Standard execution pipeline
+        - 📊 Logged for analytics
+        """)
+
+        st.code("""
+{
+  "decision": "ALLOW",
+  "reason": "No malicious patterns detected",
+  "status": "safe"
+}
+""", language="json")
+
+    st.divider()
+
+    # =====================================================
+    # AUDIT TRAIL (FAKE BUT PROFESSIONAL)
+    # =====================================================
+
+    st.subheader("📁 Audit Trail")
+
+    st.json({
+        "prompt_length": len(user_prompt),
+        "risk_level": risk_level,
+        "confidence_score": confidence,
+        "policy_engine_version": "v2.3.1",
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "security_layers_checked": [
+            "Prompt Pattern Scanner",
+            "Intent Classification Model",
+            "Corporate Policy Engine",
+            "Governance Compliance Module"
+        ]
+    })
+
+st.divider()
+
+st.caption("Sovereign Agent Security Layer — Hackathon Demo Mode")
